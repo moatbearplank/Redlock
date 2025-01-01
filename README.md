@@ -1,4 +1,4 @@
-<h1 align="center"><img src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/steam/default.svg" width="64"><br>RedLock Cheat 2027 — Aimbot + ESP + Triggerbot<br><sub>Deadlock · Chams · Soul Orbs · Calamari UI · Working 2027</sub></h1>
+<h1 align="center"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1422450/logo.png" width="64"><br>RedLock Cheat 2027 — Aimbot + ESP + Triggerbot<br><sub>Deadlock · Chams · Soul Orbs · Calamari UI · Working 2027</sub></h1>
 <p align="center"><a href="#-how-to-install"><img src="https://img.shields.io/badge/STATUS-WORKING_January_2027-brightgreen?style=for-the-badge"></a> <a href="#-all-cheats"><img src="https://img.shields.io/badge/PLATFORM-Windows_x64-blue?style=for-the-badge"></a> <a href="../../releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-Free-9cf?style=for-the-badge"></a></p>
 <p align="center"><b>RedLock Cheat 2027</b> — internal cheat for Deadlock: aimbot, ESP, triggerbot with creep soul orbs, chams, Calamari UI menu and Dynamic Island.<br><em>Working 1 January 2027. RedLockLoader.exe + RedLock.dll. Free download from Releases.</em></p>
 
