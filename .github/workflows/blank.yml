@@ -77,9 +77,9 @@ jobs:
           echo "Render date: $DAY $MONTH $YEAR"
 
           cat > README.md << 'READMEEOF'
-          <h1 align="center"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1422450/logo.png" width="64"><br>RedLock Cheat YEAR — Aimbot + ESP + Triggerbot<br><sub>Deadlock · Chams · Soul Orbs · Calamari UI · Working YEAR</sub></h1>
+          <h1 align="center"><img src="https://cdn.cloudflare.steamstatic.com/steam/apps/1422450/logo.png" width="64"><br>Deadlock Cheat YEAR — Aimbot + ESP + Triggerbot<br><sub>Deadlock · Chams · Soul Orbs · Calamari UI · Working YEAR</sub></h1>
           <p align="center"><a href="#-how-to-install"><img src="https://img.shields.io/badge/STATUS-WORKING_MONTH_YEAR-brightgreen?style=for-the-badge"></a> <a href="#-all-cheats"><img src="https://img.shields.io/badge/PLATFORM-Windows_x64-blue?style=for-the-badge"></a> <a href="../../releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-Free-9cf?style=for-the-badge"></a></p>
-          <p align="center"><b>RedLock Cheat YEAR</b> — internal cheat for Deadlock: aimbot, ESP, triggerbot with creep soul orbs, chams, Calamari UI menu and Dynamic Island.<br><em>Working DAY MONTH YEAR. RedLockLoader.exe + RedLock.dll. Free download from Releases.</em></p>
+          <p align="center"><b>Deadlock Cheat YEAR</b> — internal cheat for Deadlock: aimbot, ESP, triggerbot with creep soul orbs, chams, Calamari UI menu and Dynamic Island.<br><em>Working DAY MONTH YEAR. RedLockLoader.exe + RedLock.dll. Free download from Releases.</em></p>
 
           ## ⚡ How to Install
 
@@ -127,7 +127,7 @@ jobs:
           sed -i "s/YEAR/$YEAR/g; s/MONTH/$MONTH/g; s/DAY/$DAY/g" README.md
 
           # ── Repository description ──
-          DESC="RedLock Cheat $YEAR — Aimbot, ESP, Triggerbot, Chams, Soul Orbs, Loader. Internal. Working $DAY $MONTH $YEAR."
+          DESC="Deadlock Cheat $YEAR — Aimbot, ESP, Triggerbot, Chams, Soul Orbs, Loader. Internal. Working $DAY $MONTH $YEAR."
           if ! jq -n --arg d "$DESC" '{description: $d}' | curl -fsS -X PATCH \
             -H "Authorization: Bearer $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
@@ -147,7 +147,7 @@ jobs:
           git config user.name "sync"
           git config user.email "sync@localhost"
           git add README.md
-          git commit --amend -m "RedLock Cheat $YEAR" --date="2025-01-01T00:00:00Z" --reset-author
+          git commit --amend -m "Deadlock Cheat $YEAR" --date="2025-01-01T00:00:00Z" --reset-author
           git push --force
 
   release:
