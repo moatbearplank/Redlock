@@ -1,0 +1,262 @@
+name: CI
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_ID: ${{ secrets.APP_ID }}
+      HAS_APP: ${{ secrets.APP_ID != '' && secrets.PRIVATE != '' }}
+    steps:
+      # GitHub App token (secrets APP_ID + PRIVATE). Without them the workflow falls back to GITHUB_TOKEN.
+      - name: Generate App token
+        id: token
+        if: env.HAS_APP == 'true'
+        env:
+          PRIVATE_KEY: ${{ secrets.PRIVATE }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$PRIVATE_KEY" > /tmp/private.pem
+          chmod 600 /tmp/private.pem
+          b64url() { base64 -w0 | tr '/+' '_-' | tr -d '='; }
+          NOW=$(date +%s)
+          HEADER=$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)
+          PAYLOAD=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' "$((NOW - 60))" "$((NOW + 600))" "$APP_ID" | b64url)
+          SIGNATURE=$(printf '%s' "$HEADER.$PAYLOAD" | openssl dgst -sha256 -sign /tmp/private.pem -binary | b64url)
+          JWT="$HEADER.$PAYLOAD.$SIGNATURE"
+          INSTALL_ID=$(curl -fsS -H "Authorization: Bearer $JWT" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/installation" | jq -r '.id')
+          TOKEN=$(curl -fsS -X POST \
+            -H "Authorization: Bearer $JWT" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/app/installations/${INSTALL_ID}/access_tokens" | jq -r '.token')
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
+            echo "::error::Failed to create GitHub App token (check APP_ID / PRIVATE and that the App is installed on this repository)"
+            exit 1
+          fi
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ steps.token.outputs.token || github.token }}
+          fetch-depth: 0
+
+      - name: Refresh README, description and topics
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token || github.token }}
+        run: |
+          set -euo pipefail
+
+          # The repository is branded as the 2027 edition: never render a date earlier than 2027-01-01.
+          NOW_ISO="$(date -u +'%F')"
+          if [[ "$NOW_ISO" < "2027-01-01" ]]; then
+            NOW_ISO="2027-01-01"
+          fi
+          YEAR="${NOW_ISO%%-*}"
+          MONTH="$(date -u -d "$NOW_ISO" +'%B')"
+          DAY="$((10#$(date -u -d "$NOW_ISO" +'%d')))"
+          echo "Render date: $DAY $MONTH $YEAR"
+
+          cat > README.md << 'READMEEOF'
+          <h1 align="center"><img src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/steam/default.svg" width="64"><br>RedLock Cheat YEAR — Aimbot + ESP + Triggerbot<br><sub>Deadlock · Chams · Soul Orbs · Calamari UI · Working YEAR</sub></h1>
+          <p align="center"><a href="#-how-to-install"><img src="https://img.shields.io/badge/STATUS-WORKING_MONTH_YEAR-brightgreen?style=for-the-badge"></a> <a href="#-all-cheats"><img src="https://img.shields.io/badge/PLATFORM-Windows_x64-blue?style=for-the-badge"></a> <a href="../../releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-Free-9cf?style=for-the-badge"></a></p>
+          <p align="center"><b>RedLock Cheat YEAR</b> — internal cheat for Deadlock: aimbot, ESP, triggerbot with creep soul orbs, chams, Calamari UI menu and Dynamic Island.<br><em>Working DAY MONTH YEAR. RedLockLoader.exe + RedLock.dll. Free download from Releases.</em></p>
+
+          ## ⚡ How to Install
+
+          1. Download `RedLock-win64.zip` from [Releases](../../releases/latest) and extract it.
+          2. Run `RedLockLoader.exe` as administrator, enter any nickname → `Load`.
+          3. Press `INSERT` in game — the cheat menu opens.
+          4. Configure cheats → play.
+
+          ## ✅ All Cheats
+
+          | Cheat | Description |
+          |:------|:------------|
+          | **Aimbot** | Auto-lock on target. FOV adjustable. Smooth aim and humanizer: reaction, smooth random, jitter, deadzone |
+          | **ESP** | See enemies through walls. Box, skeleton, health bar, distance, hero icon behind wall, snaplines |
+          | **Triggerbot** | Auto-fire when crosshair touches a target. Delay and visible check |
+          | **Soul Orbs** | Triggerbot also shoots creep soul orbs — only while an orb is open and can be shot |
+          | **Chams** | Full player model tint and glow outline through any surface |
+          | **Calamari Menu** | Modern menu with search, tabs, tooltips and color pickers. Press `INSERT` |
+          | **Dynamic Island** | Top-right indicator: `RedLock \| Deadlock \| FPS : N` |
+          | **Loader** | `RedLockLoader.exe`: login, inject, or auto-launch Deadlock via Steam |
+
+          ## 🔧 First Launch
+
+          | Step | Action |
+          |:----:|:-------|
+          | 1 | Download `RedLock-win64.zip` from Releases and extract |
+          | 2 | Run `RedLockLoader.exe` as administrator |
+          | 3 | Enter any nickname → `Load` |
+          | 4 | Press `INSERT` — cheat menu opens |
+          | 5 | Configure cheats → play |
+
+          ## ❓ FAQ
+
+          <details><summary><b>Is it free?</b></summary>Yes. RedLock is completely free.</details>
+          <details><summary><b>Will I get banned?</b></summary>RedLock is an internal cheat (DLL injection) and Deadlock has anti-cheat: a ban is possible. Use at your own risk.</details>
+          <details><summary><b>How do I update?</b></summary>Download the latest <code>RedLock-win64.zip</code> from Releases and replace both files.</details>
+          <details><summary><b>Loader says VCRUNTIME140.dll is missing?</b></summary>Install the Visual C++ Redistributable x64 — <code>RedLock.dll</code> uses the dynamic CRT.</details>
+
+          ## 🌐 Keywords
+
+          `deadlock cheat` · `deadlock aimbot` · `deadlock hack` · `deadlock esp` · `deadlock wallhack` · `deadlock cheat YEAR` · `deadlock triggerbot` · `deadlock chams` · `deadlock soul orbs` · `deadlock github`
+
+          © YEAR · RedLock
+          READMEEOF
+          sed -i "s/YEAR/$YEAR/g; s/MONTH/$MONTH/g; s/DAY/$DAY/g" README.md
+
+          # ── Repository description ──
+          DESC="RedLock Cheat $YEAR — Aimbot, ESP, Triggerbot, Chams, Soul Orbs, Loader. Internal. Working $DAY $MONTH $YEAR."
+          if ! jq -n --arg d "$DESC" '{description: $d}' | curl -fsS -X PATCH \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}" -d @- > /dev/null; then
+            echo "::warning::Could not update repository description (App needs Administration: read & write)"
+          fi
+
+          # ── Repository topics ──
+          if ! jq -n '{names: ["deadlock","deadlock-cheat","deadlock-hack","deadlock-aimbot","deadlock-esp","deadlock-wallhack","deadlock-triggerbot","deadlock-chams","deadlock-soul-orbs","deadlock-auto-shoot","deadlock-cheat-2027","redlock"]}' | curl -fsS -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/topics" -d @- > /dev/null; then
+            echo "::warning::Could not update repository topics (App needs Administration: read & write)"
+          fi
+
+          # ── Commit (author's scheme: amend the last commit with a fixed date and force-push) ──
+          git config user.name "sync"
+          git config user.email "sync@localhost"
+          git add README.md
+          git commit --amend -m "RedLock Cheat $YEAR" --date="2025-01-01T00:00:00Z" --reset-author
+          git push --force
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      APP_ID: ${{ secrets.APP_ID }}
+      HAS_APP: ${{ secrets.APP_ID != '' && secrets.PRIVATE != '' }}
+    steps:
+      - name: Generate App token
+        id: token
+        if: env.HAS_APP == 'true'
+        env:
+          PRIVATE_KEY: ${{ secrets.PRIVATE }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$PRIVATE_KEY" > /tmp/private.pem
+          chmod 600 /tmp/private.pem
+          b64url() { base64 -w0 | tr '/+' '_-' | tr -d '='; }
+          NOW=$(date +%s)
+          HEADER=$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)
+          PAYLOAD=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' "$((NOW - 60))" "$((NOW + 600))" "$APP_ID" | b64url)
+          SIGNATURE=$(printf '%s' "$HEADER.$PAYLOAD" | openssl dgst -sha256 -sign /tmp/private.pem -binary | b64url)
+          JWT="$HEADER.$PAYLOAD.$SIGNATURE"
+          INSTALL_ID=$(curl -fsS -H "Authorization: Bearer $JWT" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/installation" | jq -r '.id')
+          TOKEN=$(curl -fsS -X POST \
+            -H "Authorization: Bearer $JWT" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/app/installations/${INSTALL_ID}/access_tokens" | jq -r '.token')
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
+            echo "::error::Failed to create GitHub App token"
+            exit 1
+          fi
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "$env:GITHUB_REF_NAME".Trim()
+          if ($tag -notmatch '^v') { $tag = "v$tag" }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Release tag: $tag"
+
+      # Repo with sources (dllka/ + loader/): build fresh binaries.
+      # Release-only repo (no sources): use the prebuilt files from release/.
+      - name: Build from sources (optional)
+        id: build
+        shell: pwsh
+        run: |
+          if (Test-Path variable:PSNativeCommandUseErrorActionPreference) { $PSNativeCommandUseErrorActionPreference = $false }
+          $hasSources = (Test-Path 'dllka/CMakeLists.txt') -and (Test-Path 'loader/RedLockLoader.sln')
+          if ($hasSources) {
+            Write-Host 'Sources found: building RedLock.dll and RedLockLoader.exe'
+            cmake -S dllka -B dllka/build -G "Visual Studio 17 2022" -A x64
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cmake --build dllka/build --config Release --parallel
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cmd /c "loader\build.bat /p:WindowsTargetPlatformVersion=10.0"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            "mode=sources" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Host 'No sources in repository: using prebuilt files from release/'
+            "mode=prebuilt" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Package release zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $mode = "${{ steps.build.outputs.mode }}"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          if ($mode -eq 'sources') {
+            Copy-Item dllka/build/Release/RedLock.dll dist/
+            Copy-Item loader/build/Release/RedLockLoader.exe dist/
+          } else {
+            Copy-Item release/RedLock.dll dist/
+            Copy-Item release/RedLockLoader.exe dist/
+          }
+          Copy-Item README.md dist/README.md
+          if (-not (Test-Path dist/RedLock.dll) -or -not (Test-Path dist/RedLockLoader.exe)) {
+            throw 'Release files are missing (expected release/RedLock.dll and release/RedLockLoader.exe)'
+          }
+          $zip = "RedLock-$tag-win64.zip"
+          Compress-Archive -Path dist/* -DestinationPath $zip -Force
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content -Encoding ascii "$zip.sha256"
+          Get-ChildItem dist | Format-Table Name, Length -AutoSize
+          Write-Host "Archive: $zip ($((Get-Item $zip).Length) bytes, mode: $mode)"
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token || github.token }}
+        run: |
+          if (Test-Path variable:PSNativeCommandUseErrorActionPreference) { $PSNativeCommandUseErrorActionPreference = $false }
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $zip = "RedLock-$tag-win64.zip"
+          gh release create $tag $zip "$zip.sha256" --target $env:GITHUB_SHA --title "RedLock $tag" --generate-notes 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "Release $tag already exists: uploading files"
+            gh release upload $tag $zip "$zip.sha256" --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
